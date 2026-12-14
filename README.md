@@ -1,6 +1,8 @@
 # TaskFlow — Project & Task Management Platform
 
-TaskFlow is a full-stack project and task management platform for small and mid-sized teams. Teams organize work across **Kanban boards**, **sortable task lists**, and an **interactive Gantt timeline**, collaborate in real time with **Socket.IO project chat**, **voice messages**, and **1-to-1 WebRTC voice/video calls**, stay synchronized via **Server-Sent Events**, manage onboarding and private issue reports in an **Admin Panel**, and control the workspace hands-free with an admin-only **local Ollama Voice & Text AI Assistant**.
+> **Hands-Free Admin Voice Control:** TaskFlow includes a built-in, admin-only **Voice AI Assistant** powered by a local Ollama LLM and the Web Speech API. Workspace admins **don't even need to touch their laptop, keyboard, or mouse** to interact with the website — just enable **Live Voice Mode** and speak naturally to check project progress, create/move/assign tasks, send project chat messages, manage teams & members, switch themes, navigate any page, or start/end 1-to-1 voice and video calls completely hands-free.
+
+TaskFlow is a full-stack project and task management platform for small and mid-sized teams. Teams organize work across **Kanban boards** (with mouse drag-and-drop for both task cards and state columns), **sortable task lists**, and an **interactive Gantt timeline**, collaborate in real time with **Socket.IO project chat**, **voice messages**, and **1-to-1 WebRTC voice/video calls**, stay synchronized via **Server-Sent Events**, and manage onboarding and private issue reports in an **Admin Panel**.
 
 ```
 TaskFlow---Project-Task-Management-Platform/
@@ -59,7 +61,7 @@ TaskFlow---Project-Task-Management-Platform/
 | **Teams & member management** | Create teams, add users by search, `lead` / `member` roles, leave teams (always keeps at least one lead) | **Teams** page, team detail page |
 | **Projects & RBAC** | Projects optionally belong to a team (team members join automatically); per-project roles (`owner` / `manager` / `member` / `viewer`) plus workspace `admin` role enforced on every request | **Projects**, project **Members** & **Settings** tabs |
 | **Tasks, labels & checklists** | Assignee, priority (`low` / `medium` / `high` / `urgent`), due date, colored project labels, and interactive step checklists (`2/5` progress). Create from dialogs, board columns, or the `C` shortcut and edit inline | Board, List, Gantt, Task Drawer |
-| **Kanban board** | Four columns (`To Do` → `In Progress` → `Review` → `Done`) with drag-and-drop between and within columns (`dnd-kit` mouse, touch & keyboard) and optimistic updates with rollback | Project **Board** tab |
+| **Kanban board** | Four columns (`To Do` → `In Progress` → `Review` → `Done`) with mouse, touch & keyboard drag-and-drop for both **task cards** and **reordering the state columns themselves** (`dnd-kit`, column order saved per project), plus optimistic updates with rollback | Project **Board** tab |
 | **List view & shared filters** | Sortable columns plus shared FilterBar (text search, priority, assignee, label) across Board, List, and Gantt views | Project **List** tab |
 | **Gantt chart / timeline** | Interactive timeline with `Days` / `Weeks` / `Months` zoom levels, grouping (`By due date`, `By status`, `By assignee`), a Today marker & jump button, overdue highlights, checklist progress fill, and **drag-the-right-edge bar resizing** to reschedule task due dates live (`PATCH /api/tasks/:id`) | Project **Gantt** tab |
 | **Comments & activity history** | Editable/deletable task comments with `@name` mentions; field-level change audit log (`before → after`) and project-wide activity feed | Task Drawer, project **Activity** tab |
