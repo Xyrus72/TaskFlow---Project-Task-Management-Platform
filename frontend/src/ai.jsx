@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Mic, MicOff, Radio, SendHorizontal, Sparkles, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { CheckCircle2, Download, Mic, MicOff, Radio, SendHorizontal, Sparkles, Trash2, Volume2, VolumeX, Wand2, X } from 'lucide-react';
 import { api } from './api';
 import { useAuth, useBoard, toast } from './store';
 import { useChat } from './chat';
@@ -60,6 +60,9 @@ export function AdminAIAssistant() {
   const [input, setInput] = useState('');
   const [models, setModels] = useState(['qwen2.5:3b-instruct-q4_K_M']);
   const [model, setModel] = useState('qwen2.5:3b-instruct-q4_K_M');
+  const [ollamaRunning, setOllamaRunning] = useState(null);
+  const [modelReady, setModelReady] = useState(null);
+  const [settingUp, setSettingUp] = useState(false);
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
@@ -92,8 +95,32 @@ export function AdminAIAssistant() {
     api('/ai/models').then((r) => {
       if (r?.models?.length) setModels(r.models);
       if (r?.defaultModel) setModel((prev) => (r.models?.includes(prev) ? prev : r.defaultModel));
+      if (typeof r?.ollamaRunning === 'boolean') setOllamaRunning(r.ollamaRunning);
+      if (typeof r?.modelReady === 'boolean') setModelReady(r.modelReady);
     }).catch(() => {});
   }, [isAdmin, open]);
+
+  const runOneClickSetup = async () => {
+    if (settingUp) return;
+    setSettingUp(true);
+    toast('Setting up Ollama and downloading AI model… this may take a minute.', 'info');
+    try {
+      const r = await api('/ai/setup', { method: 'POST' });
+      if (r?.models?.length) setModels(r.models);
+      if (r?.defaultModel) setModel(r.defaultModel);
+      setOllamaRunning(true);
+      setModelReady(true);
+      toast(r.message || 'Ollama & AI model are ready!', 'success');
+      setMessages((prev) => [
+        ...prev,
+        { id: `setup_${Date.now()}`, role: 'assistant', text: r.message || 'Ollama & AI model are ready!', executed: ['Ollama setup complete'] },
+      ]);
+    } catch (e) {
+      toast(e.message || 'Setup failed', 'error');
+    } finally {
+      setSettingUp(false);
+    }
+  };
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -373,14 +400,35 @@ export function AdminAIAssistant() {
         </div>
       </div>
 
-      {models.length > 1 && (
-        <div className="ai-subbar">
-          <span className="text-xs muted">Ollama model:</span>
+      <div className="ai-subbar" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+        <div className="row" style={{ gap: 6 }}>
+          <a
+            href="https://ollama.com/download"
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-sm btn-ghost"
+            title="Download Ollama installer"
+          >
+            <Download size={13} aria-hidden />
+            <span>Download Ollama</span>
+          </a>
+          <Button
+            variant={ollamaRunning && modelReady ? 'ghost' : 'primary'}
+            size="sm"
+            icon={Wand2}
+            loading={settingUp}
+            onClick={runOneClickSetup}
+            title="Automatically start Ollama and download the AI model"
+          >
+            {settingUp ? 'Setting up…' : (ollamaRunning && modelReady ? 'AI Ready' : 'One-Click Setup')}
+          </Button>
+        </div>
+        {models.length > 1 && (
           <select className="ai-model-select" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Ollama model">
             {models.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
-        </div>
-      )}
+        )}
+      </div>
 
       <div className="ai-messages" ref={listRef}>
         {messages.map((m) => (

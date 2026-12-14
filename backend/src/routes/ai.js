@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { Router } from 'express';
 import { z } from 'zod';
 import { HttpError, validate } from '../middleware.js';
@@ -845,18 +846,88 @@ async function askOllama({ message, history, model, me, snap }) {
 
 /* ---------------- Endpoints ---------------- */
 
-router.get('/models', requireAdmin, async (_req, res) => {
+async function getOllamaTags() {
   try {
     const r = await fetch(`${OLLAMA_URL}/api/tags`);
-    if (!r.ok) throw new Error('Failed to query Ollama');
+    if (!r.ok) return { running: false, models: [] };
     const data = await r.json();
     const models = (data.models || [])
       .map((m) => m.name)
       .filter((n) => !/embed|bge|nomic/i.test(n));
-    res.json({ defaultModel: DEFAULT_MODEL, models });
+    return { running: true, models };
   } catch {
-    res.json({ defaultModel: DEFAULT_MODEL, models: [DEFAULT_MODEL] });
+    return { running: false, models: [] };
   }
+}
+
+function tryStartOllamaServe() {
+  return new Promise((resolve) => {
+    try {
+      const child = spawn('ollama', ['serve'], { detached: true, stdio: 'ignore', windowsHide: true });
+      child.on('error', () => resolve(false));
+      child.unref();
+      setTimeout(() => resolve(true), 400);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+router.get('/models', requireAdmin, async (_req, res) => {
+  const { running, models } = await getOllamaTags();
+  const modelReady = running && models.some((m) => m === DEFAULT_MODEL || m.startsWith(DEFAULT_MODEL.split(':')[0]));
+  res.json({
+    defaultModel: DEFAULT_MODEL,
+    models: models.length ? models : [DEFAULT_MODEL],
+    ollamaRunning: running,
+    modelReady,
+  });
+});
+
+router.post('/setup', requireAdmin, async (_req, res) => {
+  let state = await getOllamaTags();
+
+  // 1. If Ollama isn't running yet, try starting `ollama serve` automatically.
+  if (!state.running) {
+    await tryStartOllamaServe();
+    for (let i = 0; i < 12; i += 1) {
+      await new Promise((r) => setTimeout(r, 500));
+      state = await getOllamaTags();
+      if (state.running) break;
+    }
+  }
+
+  if (!state.running) {
+    throw new HttpError(
+      422,
+      'Ollama is not installed or not running. Click "Download Ollama" to install it, then click "One-Click Setup" again.',
+    );
+  }
+
+  // 2. Pull the default model if it isn't installed yet.
+  const hasDefault = state.models.some((m) => m === DEFAULT_MODEL);
+  if (!hasDefault) {
+    const pullRes = await fetch(`${OLLAMA_URL}/api/pull`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: DEFAULT_MODEL, stream: false }),
+    });
+    if (!pullRes.ok) {
+      throw new HttpError(502, `Could not download model ${DEFAULT_MODEL} (Ollama HTTP ${pullRes.status})`);
+    }
+    state = await getOllamaTags();
+  }
+
+  res.json({
+    ok: true,
+    ollamaRunning: true,
+    modelReady: true,
+    defaultModel: DEFAULT_MODEL,
+    models: state.models.length ? state.models : [DEFAULT_MODEL],
+    message: hasDefault
+      ? `Ollama is running and ${DEFAULT_MODEL} is already ready.`
+      : `Downloaded and configured ${DEFAULT_MODEL}. Admin Voice AI is ready!`,
+  });
 });
 
 router.post('/chat', requireAdmin, validate(chatSchema), async (req, res) => {
