@@ -8,6 +8,9 @@ export const PROJECT_ROLES = ['owner', 'manager', 'member', 'viewer'];
 export const TEAM_ROLES = ['lead', 'member'];
 export const LABEL_COLORS = ['gray', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink'];
 export const NOTIFICATION_TYPES = ['assigned', 'comment', 'mention', 'added', 'chat'];
+export const HIRE_STATUSES = ['pending', 'onboarding', 'completed'];
+export const REPORT_CATEGORIES = ['office_problem', 'it_hardware', 'hr_new_hire', 'blocker_urgent', 'other'];
+export const REPORT_STATUSES = ['open', 'in_review', 'resolved', 'dismissed'];
 
 // Documents keep small numeric ids (1, 2, 3 …) issued by the counters collection,
 // so URLs and API responses stay readable and identical to the earlier SQL version.
@@ -181,4 +184,43 @@ const chatReadSchema = new Schema({
 }, opts);
 export const ChatRead = model('ChatRead', chatReadSchema);
 
-export const models = { Counter, User, Team, Project, Task, Comment, Activity, Notification, ChatMessage, ChatRead, VoiceClip };
+/** New hire onboarding record (admin-only). */
+const newHireSchema = new Schema({
+  _id: Number,
+  name: { type: String, required: true, trim: true, maxlength: 100 },
+  email: { type: String, required: true, lowercase: true, trim: true, maxlength: 120 },
+  position: { type: String, required: true, trim: true, maxlength: 100 },
+  department: { type: String, default: '', trim: true, maxlength: 80 },
+  startDate: { type: String, default: null },
+  status: { type: String, enum: HIRE_STATUSES, default: 'pending' },
+  notes: { type: String, default: '', maxlength: 2000 },
+  checklist: { type: [{ id: Number, text: String, done: Boolean }], default: [] },
+  accountUserId: { type: Number, ref: 'User', default: null },
+  createdBy: { type: Number, ref: 'User' },
+  createdAt: { type: Date, default: Date.now },
+}, opts);
+newHireSchema.index({ createdAt: -1 });
+export const NewHire = model('NewHire', newHireSchema);
+
+/** Developer/member report for office problems or important admin issues. */
+const adminReportSchema = new Schema({
+  _id: Number,
+  reporterId: { type: Number, ref: 'User', required: true },
+  anonymous: { type: Boolean, default: false },
+  category: { type: String, enum: REPORT_CATEGORIES, default: 'office_problem' },
+  priority: { type: String, enum: PRIORITIES, default: 'medium' },
+  title: { type: String, required: true, trim: true, maxlength: 160 },
+  description: { type: String, required: true, trim: true, maxlength: 3000 },
+  status: { type: String, enum: REPORT_STATUSES, default: 'open' },
+  adminNote: { type: String, default: '', maxlength: 2000 },
+  resolvedAt: { type: Date, default: null },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now },
+}, opts);
+adminReportSchema.index({ reporterId: 1, _id: -1 });
+adminReportSchema.index({ status: 1, _id: -1 });
+export const AdminReport = model('AdminReport', adminReportSchema);
+
+export const models = {
+  Counter, User, Team, Project, Task, Comment, Activity, Notification, ChatMessage, ChatRead, VoiceClip, NewHire, AdminReport,
+};

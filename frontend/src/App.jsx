@@ -16,6 +16,7 @@ const Teams = lazy(() => import('./pages/Teams'));
 const TeamDetail = lazy(() => import('./pages/TeamDetail'));
 const Profile = lazy(() => import('./pages/Profile'));
 const AdminUsers = lazy(() => import('./pages/AdminUsers'));
+const ReportIssue = lazy(() => import('./pages/ReportIssue'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 /** Re-validate a stored session once on load (the role or name may have changed). */
@@ -52,6 +53,7 @@ export default function App() {
             <Route path="teams" element={<Teams />} />
             <Route path="teams/:id" element={<TeamDetail />} />
             <Route path="settings/profile" element={<Profile />} />
+            <Route path="report" element={<ReportIssue />} />
             <Route path="admin/users" element={<AdminUsers />} />
             <Route path="login" element={<Navigate to={location.state?.from || '/'} replace />} />
             <Route path="register" element={<Navigate to="/" replace />} />

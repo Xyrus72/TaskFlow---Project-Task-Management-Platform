@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ChartColumn, ChevronRight, Columns3, History, List, MessagesSquare, Plus, Search, Settings, Users, X } from 'lucide-react';
+import { CalendarRange, ChartColumn, ChevronRight, Columns3, History, List, MessagesSquare, Plus, Search, Settings, Users, X } from 'lucide-react';
 import { useAuth, useBoard, useUI, toast } from '../store';
 import { useDebounced, useDocumentTitle, useFetch, useHotkey, useLiveEvents } from '../hooks';
 import { Avatar, AvatarStack, Button, ErrorState, Picker, PriorityIcon, ProjectIcon, RoleBadge, Skeleton, Tabs } from '../components';
 import { atLeast, LABEL_COLORS, plural, PRIORITIES } from '../utils';
 import Board from './project/Board';
 import ListView from './project/ListView';
+import Gantt from './project/Gantt';
 import Overview from './project/Overview';
 import ActivityTab from './project/ActivityTab';
 import Members from './project/Members';
@@ -107,6 +108,7 @@ export default function ProjectPage() {
   const tabs = [
     { key: 'board', label: 'Board', icon: Columns3, to: base },
     { key: 'list', label: 'List', icon: List, to: `${base}/list` },
+    { key: 'gantt', label: 'Gantt', icon: CalendarRange, to: `${base}/gantt` },
     { key: 'chat', label: 'Chat', icon: MessagesSquare, unread: tab === 'chat' ? 0 : chatUnread, to: `${base}/chat` },
     { key: 'overview', label: 'Overview', icon: ChartColumn, to: `${base}/overview` },
     { key: 'activity', label: 'Activity', icon: History, to: `${base}/activity` },
@@ -139,6 +141,7 @@ export default function ProjectPage() {
 
       {tab === 'board' && <><FilterBar key={projectId} project={project} mode="board" /><Board canEdit={canEdit} /></>}
       {tab === 'list' && <><FilterBar key={projectId} project={project} mode="list" /><ListView project={project} canEdit={canEdit} /></>}
+      {tab === 'gantt' && <><FilterBar key={projectId} project={project} mode="list" /><Gantt project={project} canEdit={canEdit} /></>}
       {tab === 'chat' && <ProjectChat project={project} onProjectChange={setData} />}
       {tab === 'overview' && <Overview projectId={projectId} />}
       {tab === 'activity' && <ActivityTab projectId={projectId} />}

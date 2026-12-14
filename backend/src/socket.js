@@ -51,7 +51,10 @@ export function attachSocket(httpServer) {
   io.on('connection', (socket) => {
     const { user } = socket.data;
     socket.data.projects = new Set();
+    socket.data.activeCall = null;
+    socket.join(`user:${user.id}`);
     const inRoom = (projectId) => socket.rooms.has(room(projectId));
+    const userRoom = (id) => `user:${Number(id)}`;
 
     socket.on('project:join', handle(async (projectId) => {
       const id = Number(projectId);
@@ -84,7 +87,56 @@ export function attachSocket(httpServer) {
       return { unread: await markRead(user, Number(projectId), Number(messageId) || 0) };
     }));
 
-    socket.on('disconnect', () => { for (const id of socket.data.projects) presence(id); });
+    // 1-to-1 WebRTC call signaling
+    socket.on('call:invite', handle(async ({ toUserId, mode = 'audio' } = {}) => {
+      const targetId = Number(toUserId);
+      if (!targetId || targetId === user.id) throw Object.assign(new Error('Invalid call target'), { status: 400 });
+      const targetSockets = await io.in(userRoom(targetId)).fetchSockets();
+      if (!targetSockets.length) throw Object.assign(new Error('User is currently offline'), { status: 404 });
+      const callId = `call_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      socket.data.activeCall = { callId, peerId: targetId };
+      io.to(userRoom(targetId)).emit('call:incoming', {
+        callId,
+        from: { id: user.id, name: user.name },
+        mode: mode === 'video' ? 'video' : 'audio',
+      });
+      return { callId };
+    }));
+
+    socket.on('call:accept', ({ callId, toUserId } = {}) => {
+      const targetId = Number(toUserId);
+      if (!callId || !targetId) return;
+      socket.data.activeCall = { callId, peerId: targetId };
+      io.to(userRoom(targetId)).emit('call:accepted', { callId, from: { id: user.id, name: user.name } });
+    });
+
+    socket.on('call:reject', ({ callId, toUserId, reason = 'declined' } = {}) => {
+      const targetId = Number(toUserId);
+      if (!callId || !targetId) return;
+      if (socket.data.activeCall?.callId === callId) socket.data.activeCall = null;
+      io.to(userRoom(targetId)).emit('call:rejected', { callId, reason });
+    });
+
+    socket.on('call:signal', ({ callId, toUserId, data } = {}) => {
+      const targetId = Number(toUserId);
+      if (!callId || !targetId || !data) return;
+      io.to(userRoom(targetId)).emit('call:signal', { callId, fromUserId: user.id, data });
+    });
+
+    socket.on('call:end', ({ callId, toUserId } = {}) => {
+      const targetId = Number(toUserId);
+      if (socket.data.activeCall?.callId === callId) socket.data.activeCall = null;
+      if (callId && targetId) io.to(userRoom(targetId)).emit('call:ended', { callId });
+    });
+
+    socket.on('disconnect', () => {
+      for (const id of socket.data.projects) presence(id);
+      if (socket.data.activeCall) {
+        const { callId, peerId } = socket.data.activeCall;
+        socket.data.activeCall = null;
+        io.to(userRoom(peerId)).emit('call:ended', { callId });
+      }
+    });
   });
 
   // Messages created or changed (via REST or a socket) go to everyone with the project open.

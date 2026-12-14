@@ -2,6 +2,7 @@ import { io } from 'socket.io-client';
 import { create } from 'zustand';
 import { api } from './api';
 import { useAuth } from './store';
+import { attachCallSocket, detachCallSocket } from './call';
 
 /* ==========================================================================
    Project chat: one Socket.IO connection per signed-in session, plus the chat state of the open project.
@@ -32,9 +33,11 @@ export function openSocket(token) {
   socket.on('chat:removed', ({ projectId }) => chat().accessChanged(projectId, false));
   socket.on('chat:restored', ({ projectId }) => chat().accessChanged(projectId, true));
   socket.on('project:access-lost', ({ projectId }) => { joined.delete(projectId); chat().clear(projectId); });
+  attachCallSocket(socket);
 }
 
 export function closeSocket() {
+  detachCallSocket();
   socket?.disconnect();
   socket = null;
   useChat.getState().setConnected(false);

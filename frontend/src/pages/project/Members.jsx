@@ -4,6 +4,7 @@ import { api } from '../../api';
 import { useAuth, toast, confirmDialog } from '../../store';
 import { Avatar, Badge, Button, Picker, RoleBadge } from '../../components';
 import { AddMemberModal } from '../../modals';
+import { CallButtons } from '../../call';
 import { atLeast, PROJECT_ROLES } from '../../utils';
 
 const ROLE_OPTIONS = ['manager', 'member', 'viewer'].map((r) => ({ value: r, label: PROJECT_ROLES[r].label }));
@@ -46,6 +47,7 @@ export default function Members({ project, onChange }) {
                 <div className="name">{m.name}{m.id === me.id && <span className="faint" style={{ fontWeight: 400 }}> (you)</span>}</div>
                 <div className="email truncate">{m.email}</div>
               </div>
+              {m.id !== me.id && <CallButtons user={m} />}
               {editable
                 ? <Picker size="sm" value={m.role} options={ROLE_OPTIONS} onChange={(r) => setRole(m, r)} label={`Role of ${m.name}`} align="end" />
                 : <RoleBadge role={m.role} />}

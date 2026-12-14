@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  BookOpen, ChevronDown, FolderKanban, LayoutDashboard, ListTodo, LogOut, Menu as MenuIcon, Moon, Plus, Search, Shield, Sun, UserRound, Users,
+  BookOpen, ChevronDown, Flag, FolderKanban, LayoutDashboard, ListTodo, LogOut, Menu as MenuIcon, Moon, Plus, Search, Shield, Sun, UserRound, Users,
 } from 'lucide-react';
 import { Avatar, Button, ErrorBoundary, LoadingBlock, Logo, Menu } from './components';
 import { useAuth, useLive, useUI, toast } from './store';
@@ -13,6 +13,8 @@ import NewTaskModal from './pages/TaskModal';
 import { NewProjectModal } from './modals';
 import { NotificationBell, NotificationsHost } from './notifications';
 import { closeSocket, openSocket } from './chat';
+import { CallOverlay } from './call';
+import { AdminAIAssistant } from './ai';
 import { useIsDark, useTheme } from './theme';
 
 /** Keep one Server-Sent Events connection open and re-broadcast messages as window events. */
@@ -68,19 +70,27 @@ function Sidebar({ onNavigate }) {
   const setTheme = useTheme((s) => s.setTheme);
   const projects = useFetch('/projects', { limit: 50, sort: 'name', order: 'asc' });
   const mine = useFetch('/tasks/mine', { limit: 1 });
+  const adminSummary = useFetch('/admin/summary', {}, { enabled: user.role === 'admin' });
 
   useLiveEvents((e) => {
     if (e.action.startsWith('project.') || e.action.startsWith('member.')) projects.reload({ silent: true });
     if (e.action.startsWith('task.')) mine.reload({ silent: true });
+    if (user.role === 'admin' && e.action.startsWith('report.')) adminSummary.reload({ silent: true });
   }, { delay: 600 });
   useEffect(() => {
     const refresh = () => { projects.reload({ silent: true }); mine.reload({ silent: true }); };
+    const refreshAdmin = () => { if (user.role === 'admin') adminSummary.reload({ silent: true }); };
     window.addEventListener('tf:projects-changed', refresh);
-    return () => window.removeEventListener('tf:projects-changed', refresh);
-  }, [projects.reload, mine.reload]); // eslint-disable-line react-hooks/exhaustive-deps
+    window.addEventListener('tf:admin-changed', refreshAdmin);
+    return () => {
+      window.removeEventListener('tf:projects-changed', refresh);
+      window.removeEventListener('tf:admin-changed', refreshAdmin);
+    };
+  }, [projects.reload, mine.reload, adminSummary.reload, user.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = projects.data?.data || [];
   const openCount = mine.data?.counts?.open;
+  const openReports = adminSummary.data?.openReports || 0;
 
   return (
     <aside className="sidebar" aria-label="Main navigation">
@@ -93,7 +103,12 @@ function Sidebar({ onNavigate }) {
         <NavLink to="/my-tasks" className="nav-item"><ListTodo aria-hidden />My tasks{openCount > 0 && <span className="nav-count">{openCount}</span>}</NavLink>
         <NavLink to="/projects" end className="nav-item"><FolderKanban aria-hidden />Projects</NavLink>
         <NavLink to="/teams" className="nav-item"><Users aria-hidden />Teams</NavLink>
-        {user.role === 'admin' && <NavLink to="/admin/users" className="nav-item"><Shield aria-hidden />Users</NavLink>}
+        {user.role !== 'admin' && <NavLink to="/report" className="nav-item"><Flag aria-hidden />Report issue</NavLink>}
+        {user.role === 'admin' && (
+          <NavLink to="/admin/users" className="nav-item">
+            <Shield aria-hidden />Admin panel{openReports > 0 && <span className="nav-count">{openReports}</span>}
+          </NavLink>
+        )}
       </nav>
 
       <div className="nav-section">
@@ -194,6 +209,8 @@ export default function AppShell() {
       </div>
       <CommandPalette />
       <NotificationsHost />
+      <CallOverlay />
+      <AdminAIAssistant />
       <TaskDrawerHost />
       <NewTaskHost />
       <NewProjectHost />

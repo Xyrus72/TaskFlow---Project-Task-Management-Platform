@@ -68,6 +68,9 @@ export function useHotkey(combo, handler, { enabled = true } = {}) {
     const [mod, key] = combo.includes('+') ? combo.split('+') : [null, combo];
     const onKey = (e) => {
       if (mod === 'mod' && !(e.metaKey || e.ctrlKey)) return;
+      if (mod === 'alt' && !e.altKey) return;
+      if (mod === 'ctrl' && !e.ctrlKey) return;
+      if (mod === 'shift' && !e.shiftKey) return;
       if (!mod && (e.metaKey || e.ctrlKey || e.altKey)) return;
       if (!mod && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       if (e.key.toLowerCase() === key) { e.preventDefault(); ref.current(e); }
